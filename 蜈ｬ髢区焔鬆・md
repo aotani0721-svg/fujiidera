@@ -1,0 +1,39 @@
+# 藤井寺デートガイド：外部公開の手順（GitHub Pages・無料）
+
+QRを読み取った人の現在地（GPS）を使うには、このフォルダをClaude以外の場所で公開します。
+ここではGitHub Pagesで公開する手順を説明します。
+
+## 1. 公開する
+1. https://github.com でアカウントを作る（無料）
+2. 右上の「＋」から「New repository」を選ぶ。名前は例として `fujiidera-guide` にして、Public を選んで作成する
+3. 「uploading an existing file」から、このフォルダの中身（index.html、data.js、photos フォルダ）をドラッグして「Commit changes」を押す
+4. Settings → Pages → Branch を `main`、フォルダを `/ (root)` にして Save する
+5. 1〜2分たつと `https://あなたのID.github.io/fujiidera-guide/` で開けるようになる
+
+## 2. QRコードを作り直す
+公開URLが決まったら、そのURLでQRコードを作り直します（URLをClaudeに伝えれば作り直してもらえます）。
+自分で作る場合は、次のコマンドを実行します。
+
+    pip install qrcode[pil]
+    python make_qr.py https://あなたのID.github.io/fujiidera-guide/
+
+`qr` フォルダに8ジャンル分のQR（PNG・SVG）ができます。
+読み取ると `…/#cafe` のように、ジャンル付きのページが開きます。
+
+## 3. お店を追加・修正する
+`data.js` をテキストエディタで開いて書き換え、GitHubに同じ名前でアップロードし直します。
+QRコードは作り直す必要がありません。
+- 緯度・経度は、国土地理院の住所検索で調べられます：
+  https://msearch.gsi.go.jp/address-search/AddressSearch?q=大阪府藤井寺市（住所）
+  結果の [経度, 緯度] のうち、1つ目を lng、2つ目を lat に入れます。
+- 「徒歩◯分圏内」は `walkMinutes` で変えられます。
+
+## 4. 写真を入れる
+1. 撮影した写真や、お店から使用許可をもらった写真を `photos` フォルダに入れる（例：`photos/kapukapu.jpg`）
+2. `data.js` の該当するお店の行で `photo:"photos/kapukapu.jpg"` のように指定する
+- 写真は横長（16:9）で、幅1200px程度・1枚300KB以下がおすすめです。
+
+## メモ
+- 位置情報はスマホの中で距離を計算するためだけに使い、どこにも送信・保存しません。
+- 位置情報が使えない場合は、「藤井寺駅／土師ノ里駅／道明寺駅の近く」を選べるようにしてあります。
+- 徒歩の分数は、直線距離を1.25倍して80m/分で割ったおおよその値です。

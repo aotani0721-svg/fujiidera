@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藤井寺デートガイド</title>
+<meta name="claude:search" content="藤井寺のデートガイド。ジャンルを選ぶと、現在地から徒歩10分圏内の観光スポットや飲食店、カフェ、お土産店を地図と一覧で表示し、圏内になければ藤井寺全体の店を出す。藤色の街歩きマップ風の、スマホ向け近くのお店検索ページ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 歩きながら片手で見る、やさしい道案内
+   IDEA: 観光案内所の手書き散策マップに、今いる場所の印と「徒歩10分」の輪
+   PICTURE: 線路と古墳、番号ピン、現在地を囲む円を描いた自作の街地図
+   COLOUR and TYPE: 藤色が主役、古墳の緑、朱のアクセント。Zen Maru Gothic + Zen Kaku Gothic New
+   LAYOUT: ジャンル見出し → ジャンル切替 → 現在地パネル → 地図 → 近い順のカード */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17121f);--ink:light-dark(#2a2233,#efe9f5);--sub:light-dark(#625a6e,#b9b0c6);--fuji:#6d4fa0;--fuji2:light-dark(#efe8f8,#2a2138);--moss:light-dark(#3f6b4a,#8fc29b);--shu:light-dark(#c8432a,#ff8a6e);--line:light-dark(#e6e0ee,#342a42);--card:light-dark(#ffffff,#1f1829);--land:light-dark(#f6f2ea,#221b2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif;line-height:1.25;margin:0;text-wrap:balance}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,16px)}
+button{font:inherit;cursor:pointer}a{color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#6d4fa0;color:#fff;padding:20px 0 22px}
+.top a{color:#e9dcff;font-size:14px;text-decoration:none}
+.top h1{font-size:clamp(30px,7vw,44px);margin-top:6px}
+.top p{margin:6px 0 0;color:#f1eafb;font-size:15px}
+</style>
+<header class="top"><div class="wrap">
+ <a href="#" id="home">藤井寺デートガイド</a>
+ <h1 id="title">近くのお店をさがす</h1>
+ <p id="lead">ジャンルを選ぶと、いる場所から近い順に表示します。</p>
+</div></header>
+
+<style>
+.chips{display:flex;gap:8px;padding:12px max(4vw,16px);max-width:1000px;margin:0 auto}
+.chips button{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--fuji);border-color:var(--fuji);color:#fff}
+.chips button:focus-visible,.loc button:focus-visible{outline:3px solid var(--shu);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+</style>
+<nav class="bar" aria-label="ジャンル"><div class="chips scroll" id="chips"></div></nav>
+
+<style>
+.loc{margin:16px auto 0;background:var(--fuji2);border-radius:16px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.loc p{margin:0;flex:1 1 260px}
+.loc .btns{display:flex;flex-wrap:wrap;gap:8px}
+.loc button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.loc button.main{background:var(--shu);border-color:var(--shu);color:#fff;font-weight:700}
+.loc button[aria-pressed=true]{outline:2px solid var(--fuji)}
+.notice{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:light-dark(#fff4e5,#3a2a12);font-size:15px}
+.notice:empty{display:none}
+</style>
+<section class="wrap" aria-label="現在地">
+ <div class="loc">
+  <p id="locText">位置情報を確認しています…</p>
+  <div class="btns" id="locBtns"></div>
+ </div>
+ <p class="notice" id="notice" role="status"></p>
+</section>
+
+<style>
+.mapbox{margin-top:16px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--land)}
+.fig{position:relative;width:100%;aspect-ratio:1000/692}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.m-land{fill:var(--land)}.m-kofun{fill:light-dark(#a8c9a5,#3d5a42);stroke:light-dark(#7aa477,#557a5a)}.m-gap{stroke:var(--land)}.m-sub{fill:var(--sub)}.m-lab{fill:var(--ink);stroke:var(--land)}.m-olab{fill:#2f7de1;stroke:var(--land)}.m-inks{stroke:var(--ink)}.m-ink{fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 14px;font-size:13px;color:var(--sub);border-top:1px solid var(--line)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+</style>
+<section class="wrap" aria-label="地図">
+ <div class="mapbox">
+  <div class="fig" id="fig"><svg id="map" role="img" aria-label="藤井寺の地図。番号は下の一覧と対応しています"></svg></div>
+  <div class="legend"><span><i style="background:#2f7de1"></i>いまの場所</span><span><i style="border:2px dashed #2f7de1;background:transparent"></i>徒歩<span id="lgMin">10</span>分の範囲</span><span><i style="background:#6d4fa0"></i>お店・スポット（番号）</span><span>地図は簡略図です</span></div>
+ </div>
+</section>
+
+<style>
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin:18px auto 8px;padding:0;list-style:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.ph{aspect-ratio:16/9;position:relative;display:grid;place-items:center;color:#fff;font-size:14px}
+.ph.none{aspect-ratio:auto;height:64px}.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph span{background:rgba(0,0,0,.25);padding:2px 10px;border-radius:999px}
+.num{position:absolute;left:12px;top:50%;margin-top:-16px;width:32px;height:32px;border-radius:50%;background:#fff;color:#2a2233;font-weight:700;display:grid;place-items:center;font-family:"Zen Maru Gothic"}
+.body{padding:12px 16px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.body h3{font-size:19px}
+.dist{align-self:flex-start;font-size:14px;font-weight:700;color:var(--shu);white-space:nowrap}
+.body p{margin:0}.meta{font-size:14px;color:var(--sub)}
+.go{margin-top:auto;padding-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.go a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;background:var(--fuji2);text-decoration:none;font-weight:700;font-size:15px}
+.empty{color:var(--sub)}
+</style>
+<main class="wrap">
+ <h2 id="listTitle" style="font-size:24px;margin-top:22px"></h2>
+ <ol class="list" id="list"></ol>
+</main>
+
+<style>
+.genres{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px;margin:18px auto}
+.genres a{min-height:64px;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-decoration:none;font-family:"Zen Maru Gothic";font-weight:700;font-size:18px}
+.genres i{width:14px;height:14px;border-radius:50%;flex:none}
+footer{border-top:1px solid var(--line);margin-top:28px;padding:20px 0 40px;color:var(--sub);font-size:14px}
+footer p{margin:0 0 6px}
+</style>
+<section class="wrap" id="pick" hidden><h2 style="font-size:24px;margin-top:22px">ジャンルから探す</h2><div class="genres" id="genres"></div></section>
+<footer><div class="wrap">
+ <p>営業時間・定休日は変わることがあります。お出かけ前に各店の公式情報をご確認ください。</p>
+ <p>位置情報はこの画面で距離を計算するためだけに使い、どこにも送信・保存しません。</p>
+ <p>最終更新：<span id="updated"></span></p>
+</div></footer>
+
+<script src="./data.js"></script>
+<script>
+{
+const D = window.FUJI || {genres:[],stations:[],places:[]};
+const R = D.walkMinutes * D.metersPerMinute;              // 圏内の距離（m）
+const B = {lat0:34.5615, lat1:34.5845, lng0:135.584, lng1:135.626};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const G = Object.fromEntries(D.genres.map(g => [g.id, g]));
+let genre = null, origin = null, originLabel = "", geoState = "idle";
+
+function dist(a, b){ // m
+  const r = 6371000, t = Math.PI/180;
+  const dLat = (b.lat-a.lat)*t, dLng = (b.lng-a.lng)*t;
+  const h = Math.sin(dLat/2)**2 + Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dLng/2)**2;
+  return 2*r*Math.asin(Math.sqrt(h));
+}
+const walk = m => Math.max(1, Math.round(m*1.25 / D.metersPerMinute)); // 道の曲がりを見込んで直線距離×1.25
+const inTown = p => p.lat>B.lat0-0.01 && p.lat<B.lat1+0.01 && p.lng>B.lng0-0.012 && p.lng<B.lng1+0.012;
+
+function readGenre(){
+  const h = location.hash.replace("#","");
+  const q = new URLSearchParams(location.search).get("g");
+  const id = G[h] ? h : (G[q] ? q : null);
+  genre = id;
+}
+
+function chips(){
+  $("chips").innerHTML = D.genres.map(g => `<button type="button" data-g="${esc(g.id)}" aria-pressed="${g.id===genre}">${esc(g.label)}</button>`).join("");
+  $("genres").innerHTML = D.genres.map(g => `<a href="#${esc(g.id)}"><i style="background:${esc(g.color)}"></i>${esc(g.label)}</a>`).join("");
+}
+
+function locPanel(){
+  const st = D.stations.map(s => `<button type="button" data-st="${esc(s.name)}" aria-pressed="${originLabel===s.name}">${esc(s.name)}の近く</button>`).join("");
+  const gps = `<button type="button" class="main" id="gpsBtn">現在地を使う</button>`;
+  let t = "";
+  if (geoState==="asking") t = "現在地を取得しています…";
+  else if (geoState==="ok") t = origin && originLabel==="現在地" ? `現在地から近い順に表示しています（徒歩${D.walkMinutes}分＝約${R}m）。` : "";
+  else if (geoState==="far") t = "現在地が藤井寺の外のようです。駅を選ぶか、藤井寺全体の一覧をご覧ください。";
+  else if (geoState==="fail") t = "位置情報が使えませんでした。いまいる駅の近くを選ぶと、そこから近い順に表示します。";
+  else t = "「現在地を使う」で、いる場所から徒歩10分圏内のお店を表示します。";
+  if (origin && originLabel!=="現在地") t = `${originLabel}から近い順に表示しています（徒歩${D.walkMinutes}分＝約${R}m）。`;
+  $("locText").textContent = t;
+  $("locBtns").innerHTML = gps + st + (origin ? `<button type="button" data-st="">全体を見る</button>` : "");
+}
+
+function useGPS(){
+  if (!("geolocation" in navigator)) { geoState="fail"; render(); return; }
+  geoState = "asking"; locPanel();
+  let done = false;
+  const fail = () => { if (done) return; done = true; geoState = "fail"; if (originLabel==="現在地"){origin=null;originLabel="";} render(); };
+  const timer = setTimeout(fail, 10000);
+  try {
+    navigator.geolocation.getCurrentPosition(p => {
+      if (done) return; done = true; clearTimeout(timer);
+      const o = {lat:p.coords.latitude, lng:p.coords.longitude};
+      if (inTown(o)) { origin = o; originLabel = "現在地"; geoState = "ok"; }
+      else { origin = null; originLabel = ""; geoState = "far"; }
+      render();
+    }, () => { clearTimeout(timer); fail(); }, {enableHighAccuracy:true, timeout:9000, maximumAge:60000});
+  } catch(e) { clearTimeout(timer); fail(); }
+}
+
+function items(){
+  const pool = D.places.filter(p => !genre || p.g===genre).map(p => ({...p, d: origin ? dist(origin,p) : null}));
+  if (!origin) return {list: pool, near:false};
+  const near = pool.filter(p => p.d <= R).sort((a,b) => a.d-b.d);
+  if (near.length) return {list: near, near:true};
+  return {list: pool.sort((a,b) => a.d-b.d), near:false};
+}
+
+function card(p, i){
+  const g = G[p.g] || {color:"#6d4fa0", label:""};
+  const ph = p.photo ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}の写真" loading="lazy">` : `<span>写真準備中</span>`;
+  const dir = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking`;
+  const meta = [p.hours, p.closed ? "定休日：" + p.closed : ""].filter(Boolean).join("／");
+  return `<li class="card"><div class="ph${p.photo ? "" : " none"}" style="background:${esc(g.color)}">${ph}<b class="num">${i+1}</b></div>
+   <div class="body">${p.d!=null ? `<span class="dist">徒歩約${walk(p.d)}分（${Math.round(p.d)}m）</span>` : ""}
+   <h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>${meta ? `<p class="meta">${esc(meta)}</p>` : ""}<p class="meta">${esc(p.addr)}</p>
+   <div class="go"><a href="${dir}" target="_blank" rel="noopener">ここへの道順</a></div></div></li>`;
+}
+
+let current = [];
+function render(){
+  chips(); locPanel();
+  $("pick").hidden = !!genre;
+  const g = G[genre];
+  $("title").textContent = g ? g.label : "近くのお店をさがす";
+  $("lead").textContent = g ? `藤井寺の「${g.label}」を、いる場所から近い順に。` : "ジャンルを選ぶと、いる場所から近い順に表示します。";
+  document.title = (g ? g.label + "｜" : "") + "藤井寺デートガイド";
+  const {list, near} = items();
+  current = list;
+  const label = g ? g.label : "お店・スポット";
+  $("notice").textContent = origin && !near ? `${originLabel}から徒歩${D.walkMinutes}分圏内に「${label}」はありませんでした。藤井寺全体の${label}を近い順に表示しています。` : "";
+  $("listTitle").textContent = origin && near ? `徒歩${D.walkMinutes}分圏内の${label}（${list.length}件）` : `藤井寺全体の${label}（${list.length}件）`;
+  $("list").innerHTML = list.length ? list.map(card).join("") : `<li class="empty">まだ登録がありません。</li>`;
+  draw();
+}
+
+const svg = $("map"), fig = $("fig");
+function draw(){
+  const W = fig.clientWidth, H = fig.clientHeight; if (!W) return;
+  // 表示範囲：一覧の地点と「現在地＋圏内の円」がちょうど収まるように
+  const mLat = 110950, mLng = 111320*Math.cos(34.57*Math.PI/180);
+  const pts = current.map(p => [p.lat, p.lng]);
+  if (origin){ const dl = R/mLat, dg = R/mLng; pts.push([origin.lat-dl,origin.lng-dg],[origin.lat+dl,origin.lng+dg]); }
+  if (!pts.length) D.stations.forEach(s => pts.push([s.lat,s.lng]));
+  let la0 = Math.min(...pts.map(p=>p[0])), la1 = Math.max(...pts.map(p=>p[0]));
+  let lg0 = Math.min(...pts.map(p=>p[1])), lg1 = Math.max(...pts.map(p=>p[1]));
+  let wM = Math.max((lg1-lg0)*mLng, 600)*1.25, hM = Math.max((la1-la0)*mLat, 400)*1.3;
+  if (wM/hM < W/H) wM = hM*W/H; else hM = wM*H/W;
+  const cLa = (la0+la1)/2, cLg = (lg0+lg1)/2;
+  const B2 = {lat0:cLa-hM/2/mLat, lat1:cLa+hM/2/mLat, lng0:cLg-wM/2/mLng, lng1:cLg+wM/2/mLng};
+  const X = lng => (lng-B2.lng0)/(B2.lng1-B2.lng0)*W, Y = lat => (B2.lat1-lat)/(B2.lat1-B2.lat0)*H;
+  const pxPerM = W / wM;
+  const small = W < 520;
+  const rail = [[34.5722,135.584],[34.5715,135.5941],[34.5716,135.6156],[34.5682,135.6205],[34.5655,135.626]].map(([a,b])=>`${X(b).toFixed(1)},${Y(a).toFixed(1)}`).join(" ");
+  const kofun = (lat,lng,s,rot) => `<g transform="translate(${X(lng).toFixed(1)} ${Y(lat).toFixed(1)}) rotate(${rot}) scale(${(s*pxPerM).toFixed(3)})"><path d="M-60 0 a60 60 0 1 0 120 0 a60 60 0 1 0 -120 0Z M50 -45 L150 -70 L150 70 L50 45Z" class="m-kofun" stroke-width="${(2/(s*pxPerM)).toFixed(2)}"/></g>`;
+  let s = `<rect width="${W}" height="${H}" class="m-land"/>`;
+  // 古墳（簡略）
+  s += kofun(34.5794,135.5919,0.9,200) + kofun(34.570973,135.609563,0.6,180) + kofun(34.5745,135.6115,1.25,160) + kofun(34.5735,135.5995,0.7,0);
+  // 線路
+  s += `<polyline points="${rail}" fill="none" stroke="#8a8494" stroke-width="5" stroke-linecap="round"/><polyline points="${rail}" fill="none" class="m-gap" stroke-width="2" stroke-dasharray="8 8"/>`;
+  { const lx = Math.min(Math.max(X(135.6045),60),W-60); s += `<text x="${lx}" y="${Y(34.57155)-10}" text-anchor="middle" font-size="12" class="m-sub" paint-order="stroke" stroke="none">近鉄南大阪線</text>`; }
+  // 圏内の円と現在地
+  if (origin){
+    const ox = X(origin.lng), oy = Y(origin.lat), r = R*pxPerM;
+    s += `<circle cx="${ox}" cy="${oy}" r="${r}" fill="rgba(47,125,225,.08)" stroke="#2f7de1" stroke-width="2" stroke-dasharray="6 6"/>`;
+  }
+  // 駅
+  for (const st of D.stations){
+    const x = X(st.lng), y = Y(st.lat);
+    s += `<rect x="${x-7}" y="${y-7}" width="14" height="14" rx="3" fill="#fff" stroke="#2a2233" stroke-width="2"/>`;
+    s += `<text x="${x}" y="${y+24}" text-anchor="middle" font-size="${small?11:13}" font-weight="700" class="m-lab" paint-order="stroke" stroke-width="4">${esc(st.name)}</text>`;
+  }
+  // ピン（近いものほど上に描く）
+  current.map((p,i)=>({p,i})).reverse().forEach(({p,i}) => {
+    const x = X(p.lng), y = Y(p.lat); if (x<0||y<0||x>W||y>H) return;
+    const c = (G[p.g]||{}).color || "#6d4fa0", r = small ? 9 : 11;
+    s += `<g><circle cx="${x}" cy="${y}" r="${r}" fill="${esc(c)}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="${small?10:12}" font-weight="700" fill="#fff">${i+1}</text></g>`;
+  });
+  if (origin){
+    const ox = X(origin.lng), oy = Y(origin.lat);
+    s += `<circle cx="${ox}" cy="${oy}" r="9" fill="#2f7de1" stroke="#fff" stroke-width="3"/>`;
+    s += `<text x="${ox}" y="${oy-16}" text-anchor="middle" font-size="12" font-weight="700" class="m-olab" paint-order="stroke" stroke-width="4">${esc(originLabel)}</text>`;
+  }
+  // 縮尺
+  const sc = wM > 2500 ? 500 : wM > 1200 ? 200 : 100, L = sc*pxPerM;
+  s += `<g transform="translate(14 ${H-18})"><rect x="-6" y="-20" width="${L+52}" height="30" rx="6" class="m-land" opacity=".85"/><line x1="0" y1="0" x2="${L}" y2="0" class="m-inks" stroke-width="3"/><text x="${L+8}" y="4" font-size="12" class="m-ink">${sc}m</text></g>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+}
+const ro = new ResizeObserver(draw); ro.observe(fig);
+
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-g]");
+  if (c){ location.hash = c.dataset.g; return; }
+  const st = e.target.closest("[data-st]");
+  if (st){
+    const name = st.dataset.st, s = D.stations.find(x => x.name===name);
+    origin = s ? {lat:s.lat, lng:s.lng} : null; originLabel = s ? s.name : "";
+    render(); return;
+  }
+  if (e.target.closest("#gpsBtn")) useGPS();
+});
+$("home").addEventListener("click", e => { e.preventDefault(); history.replaceState(null,"",location.pathname+location.search.replace(/([?&])g=[^&]*/,"")); genre=null; render(); });
+window.addEventListener("hashchange", () => { readGenre(); render(); });
+
+$("updated").textContent = D.updated;
+$("lgMin").textContent = D.walkMinutes;
+readGenre(); render();
+if (genre) useGPS();   // QRから来たら、すぐ現在地を確認
+}
+</script>
+</body>
+</html>
